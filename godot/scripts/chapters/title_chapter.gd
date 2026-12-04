@@ -90,12 +90,12 @@ func _intro_fade() -> void:
 
 func _build_menu() -> void:
 	menu_layer = Control.new()
-	menu_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(menu_layer)
 
 	title_group = Control.new()
-	title_group.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title_group.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_layer.add_child(title_group)
 
@@ -200,7 +200,7 @@ func _build_menu() -> void:
 
 	# vignette frame so the 3D pan sits behind text cleanly
 	var vign := ColorRect.new()
-	vign.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vign.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shader: Shader = load("res://shaders/vignette.gdshader")
 	var mat := ShaderMaterial.new()

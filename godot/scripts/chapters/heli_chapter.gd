@@ -250,7 +250,7 @@ func _make_seat(pos: Vector3, seat_m: Material, steel: Material) -> void:
 func _build_ui() -> void:
 	# warning vignette (radial dark red), animated by hand
 	warn_rect = ColorRect.new()
-	warn_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	warn_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	warn_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shader: Shader = load("res://shaders/heli_warn.gdshader")
 	if shader != null:

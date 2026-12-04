@@ -159,15 +159,17 @@ func _make_overlay() -> void:
 	add_child(_loading)
 	var bg := ColorRect.new()
 	bg.color = Color(0.02, 0.03, 0.04, 1.0)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_loading.add_child(bg)
 	_loading_label = make_label("ЧЕРЕПАХА", 34, true)
-	_loading_label.set_anchors_preset(Control.PRESET_CENTER)
+	_loading_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loading_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_loading_label.size = Vector2(600, 60)
-	_loading_label.position = Vector2(-300, -30)
+	_loading_label.offset_left = -300
+	_loading_label.offset_right = 300
+	_loading_label.offset_top = -30
+	_loading_label.offset_bottom = 30
 	_loading.add_child(_loading_label)
 	_loading.visible = false
 
@@ -176,7 +178,7 @@ func _make_overlay() -> void:
 	add_child(fade_layer)
 	_fade = ColorRect.new()
 	_fade.color = Color(0, 0, 0, 0)
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fade_layer.add_child(_fade)
 

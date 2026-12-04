@@ -482,6 +482,30 @@ def main():
                     if allowed is not None and member not in allowed:
                         err(rel, i, f"{var}.{member}() — '{member}' does not exist on {cls}")
 
+    # ---------------------------------------------------------------- anchors vs offsets
+    # `set_anchors_preset()` only moves anchors; the rect keeps its old size, which for a
+    # freshly created Control is 0x0. Full-screen panels then collapse to nothing and the
+    # HUD/3D appears glued to the top-left corner. set_anchors_and_offsets_preset() is the
+    # call that actually fills the parent.
+    for path in files:
+        with open(path, encoding="utf-8") as f:
+            src = f.read()
+        rel = os.path.relpath(path, root)
+        for i, line in enumerate(src.split("\n"), 1):
+            if "set_anchors_preset" not in line:
+                continue
+            if "and_offsets" in line:
+                continue
+            if "PRESET_FULL_RECT" in line:
+                err(rel, i, "set_anchors_preset(FULL_RECT) leaves the rect at 0x0 — "
+                            "use set_anchors_and_offsets_preset()")
+            elif "PRESET_CENTER" in line and "CENTER_TOP" not in line and "CENTER_BOTTOM" not in line:
+                # centre presets are only safe when offsets are set right after
+                window = "\n".join(src.split("\n")[i - 1:i + 6])
+                if "offset_left" not in window:
+                    err(rel, i, f"set_anchors_preset(PRESET_CENTER) without offsets — "
+                                f"the control keeps a 0x0 rect")
+
     # ---------------------------------------------------------------- static viewport
     # A SubViewport sized once (1280x720) and never re-synced to the window renders the
     # world into a small corner and leaves the clear colour everywhere else.

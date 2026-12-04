@@ -10,7 +10,7 @@ const DIM := Color(0.7, 0.68, 0.63)
 
 static func mission_card(parent: Control, kicker: String, title: String, sub: String, seconds: float = 3.4) -> Control:
 	var layer := Control.new()
-	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.modulate.a = 0.0
 	parent.add_child(layer)
@@ -124,7 +124,7 @@ static func letterbox(parent: Control, on: bool, bar: float = 80.0) -> void:
 			return
 		var lb := Control.new()
 		lb.name = "Letterbox"
-		lb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		lb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		parent.add_child(lb)
 		var top := ColorRect.new()
@@ -170,11 +170,11 @@ static func _styled_button(text: String, width: float = 280.0) -> Button:
 static func tally(parent: Control, win: bool, kills: int, headshots: int, accuracy: int, time_text: String, on_press: Callable) -> Control:
 	var layer := Control.new()
 	layer.name = "PreFreeLayer"
-	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	parent.add_child(layer)
 	var bg := ColorRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.color = Color(0.01, 0.015, 0.02, 0.84)
 	layer.add_child(bg)
 
@@ -226,11 +226,11 @@ static func tally(parent: Control, win: bool, kills: int, headshots: int, accura
 
 static func end_screen(parent: Control, on_restart: Callable) -> Control:
 	var layer := Control.new()
-	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	parent.add_child(layer)
 	var bg := ColorRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.color = Color(0.02, 0.025, 0.03, 0.88)
 	layer.add_child(bg)
 

@@ -29,7 +29,7 @@ var container_holder: SubViewportContainer
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	viewport = SubViewport.new()
@@ -37,11 +37,13 @@ func _ready() -> void:
 	viewport.audio_listener_enable_3d = true
 	viewport.msaa_3d = Viewport.MSAA_2X
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	viewport.size = Vector2i(1280, 720)
+	# `stretch = true` makes the container resize its child viewport to the control's own
+	# size on every layout pass — which is exactly what we want, and it also means we must
+	# NOT set SubViewport.size by hand (the engine warns and overrides it anyway).
 	var container := SubViewportContainer.new()
 	container.stretch = true
 	container.stretch_shrink = 1
-	container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	container.add_child(viewport)
@@ -67,7 +69,7 @@ func _ready() -> void:
 	add_child(hud)
 
 	ui = Control.new()
-	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ui)
 
@@ -83,17 +85,15 @@ func _boot() -> void:
 		container_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	build_world()
 	start_chapter_flow()
+	_diag_report()
 
 
 func _sync_viewport_size() -> void:
-	## Size the render target to the real window. With `stretch` on, the container draws
-	## the viewport scaled but does not grow it, so this has to be done ourselves.
-	var sz := get_viewport_rect().size
-	if sz.x < 2.0 or sz.y < 2.0:
-		sz = Vector2(get_window().size)
-	var target := Vector2i(maxi(320, int(sz.x)), maxi(180, int(sz.y)))
-	if viewport != null and viewport.size != target:
-		viewport.size = target
+	## With SubViewportContainer.stretch the container owns the render target size, so we
+	## only make sure the container itself covers the window. Setting SubViewport.size here
+	## would fight the container and is what previously left the world in a corner.
+	if container_holder != null:
+		container_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _notification(what: int) -> void:
@@ -150,12 +150,12 @@ func open_pause_menu() -> void:
 	if _pause_layer != null:
 		_pause_layer.queue_free()
 	_pause_layer = Control.new()
-	_pause_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pause_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_pause_layer)
 	var bg := ColorRect.new()
 	bg.color = Color(0.01, 0.015, 0.02, 0.72)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pause_layer.add_child(bg)
 
 	var box := VBoxContainer.new()
@@ -312,7 +312,7 @@ func fade_in_from_black(hold: float = 0.4, seconds: float = 1.4) -> void:
 	add_child(layer)
 	var rect := ColorRect.new()
 	rect.color = Color(0, 0, 0, 1)
-	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(rect)
 	var tw := create_tween()
@@ -364,3 +364,32 @@ func go_to(next_id: String, delay: float = 1.2, fade: float = 1.0) -> void:
 	await get_tree().create_timer(delay).timeout
 	await Game.fade_out(fade)
 	Game.start_chapter(next_id)
+
+
+# --------------------------------------------------------------------------- diagnostics
+func _diag_report() -> void:
+	## Temporary startup diagnostics: prints what the renderer actually sees.
+	await get_tree().create_timer(1.5).timeout
+	var vp_size: Vector2i = viewport.size
+	var cam_ok := camera != null
+	print("=== DIAG ===")
+	print("viewport.size = ", vp_size)
+	print("container.size = ", container_holder.size if container_holder != null else Vector2.ZERO)
+	print("root viewport rect = ", get_viewport_rect().size)
+	print("world children = ", world.get_child_count() if world != null else -1)
+	print("has WorldEnvironment = ", env != null, " env.environment = ", env.environment if env != null else null)
+	if camera != null:
+		print("camera global_pos = ", camera.global_position, " current = ", camera.current)
+		print("camera fov = ", camera.fov, " far = ", camera.far)
+		print("camera basis z = ", camera.global_transform.basis.z)
+	print("meshes in world = ", _count_meshes(world))
+	print("=== /DIAG ===")
+
+
+func _count_meshes(n: Node) -> int:
+	var total := 0
+	if n is MeshInstance3D:
+		total += 1
+	for c in n.get_children():
+		total += _count_meshes(c)
+	return total
