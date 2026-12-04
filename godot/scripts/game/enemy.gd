@@ -19,7 +19,6 @@ var _fire_cd: float = 0.0
 var _burst_left: int = 0
 var _burst_t: float = 0.0
 var _stagger: float = 0.0
-var _rand := RandomNumberGenerator.new()
 var _flash: Sprite3D
 var _flash_left: float = 0.0
 var _death_counted: bool = false
@@ -30,7 +29,6 @@ func spawn_body() -> void:
 	setup("cartel", true)
 	hp = 100.0
 	alive = true
-	_rand.randomize()
 	hold_position = global_position
 	_make_hitboxes()
 	_make_muzzle_flash()

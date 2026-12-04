@@ -4,7 +4,7 @@ class_name Character
 ## Kinds: cartel | swat | police | pilot | friend
 ## Poses: idle, walk, run, crouch, aim, sit, wounded, dead.
 
-const PALETTE := {
+static var PALETTE := {
 	"cartel": {"shirt": Color(0.16, 0.18, 0.14), "pants": Color(0.14, 0.15, 0.12), "skin": Color(0.55, 0.35, 0.23), "vest": Color(0.21, 0.23, 0.17), "hat": Color(0.1, 0.11, 0.09)},
 	"swat": {"shirt": Color(0.12, 0.15, 0.18), "pants": Color(0.11, 0.13, 0.15), "skin": Color(0.54, 0.35, 0.24), "vest": Color(0.08, 0.1, 0.12), "hat": Color(0.07, 0.09, 0.11)},
 	"police": {"shirt": Color(0.12, 0.16, 0.27), "pants": Color(0.07, 0.1, 0.17), "skin": Color(0.61, 0.42, 0.28), "vest": Color(0.07, 0.09, 0.15), "hat": Color(0.05, 0.06, 0.09)},
@@ -30,11 +30,13 @@ var anim := {}
 
 var _walk_phase: float = 0.0
 var _rand := RandomNumberGenerator.new()
+var _rope: Node3D
 
 
 func setup(p_kind: String, with_weapon: bool = true) -> void:
 	kind = p_kind
 	_rand.randomize()
+	_rope = null
 	var pal: Dictionary = PALETTE.get(kind, PALETTE["cartel"])
 	var shirt := Mats.surface("tiles.png", 2.0, pal["shirt"])
 	shirt.roughness = 0.92

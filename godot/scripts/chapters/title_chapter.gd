@@ -2,7 +2,6 @@ extends Chapter
 ## Title / main menu. A slow cinematic orbit over the night street; cartel pickups roll in
 ## from the dark while two silhouettes argue at the cordon. No player: the mouse is free.
 
-const AMBER := Color(1.0, 0.71, 0.35)
 const INK := Color(0.94, 0.91, 0.86)
 const DIM := Color(0.66, 0.64, 0.6)
 
@@ -167,15 +166,15 @@ func _build_menu() -> void:
 	actions.add_theme_constant_override("separation", 10)
 	col.add_child(actions)
 
-	start_button = _menu_button("НАЧАТЬ ОПЕРАЦИЮ", true)
+	start_button = _title_button("НАЧАТЬ ОПЕРАЦИЮ", true)
 	start_button.pressed.connect(_on_start)
 	actions.add_child(start_button)
 
-	var hints_btn := _menu_button("УПРАВЛЕНИЕ", false)
+	var hints_btn := _title_button("УПРАВЛЕНИЕ", false)
 	hints_btn.pressed.connect(_toggle_hints)
 	actions.add_child(hints_btn)
 
-	var skip := _menu_button("К ГЛАВЕ 2", false)
+	var skip := _title_button("К ГЛАВЕ 2", false)
 	skip.pressed.connect(func() -> void:
 		Audio.play("ui", -8.0, 0.9)
 		Game.start_chapter("testudo")
@@ -213,7 +212,7 @@ func _build_menu() -> void:
 	_build_hints()
 
 
-func _menu_button(text: String, primary: bool) -> Button:
+func _title_button(text: String, primary: bool) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(230 if primary else 170, 46)
@@ -304,7 +303,7 @@ func _build_hints() -> void:
 	note.add_theme_color_override("font_color", DIM)
 	v.add_child(note)
 
-	var close := _menu_button("ЗАКРЫТЬ", false)
+	var close := _title_button("ЗАКРЫТЬ", false)
 	close.custom_minimum_size = Vector2(200, 40)
 	close.pressed.connect(_toggle_hints)
 	v.add_child(close)
