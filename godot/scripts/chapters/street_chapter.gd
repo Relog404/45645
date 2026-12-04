@@ -79,6 +79,7 @@ func start_chapter_flow() -> void:
 	phase = "card"
 	hud.visible = false
 	Game.capture_mouse(false)
+	fade_in_from_black(0.2, 1.2)
 	await show_mission_card("ГЛАВА 1", "ПЕРИМЕТР", "Мехикали · 23:47", 3.0)
 	phase = "walk"
 	hud.set_objective("Пройти к оцеплению и поговорить с капитаном Ортисом")

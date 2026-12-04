@@ -86,7 +86,7 @@ func start_chapter_flow() -> void:
 
 
 func _intro_fade() -> void:
-	await Game.fade_in(1.6)
+	fade_in_from_black(0.2, 1.6)
 
 
 func _build_menu() -> void:
@@ -325,6 +325,7 @@ func _on_start() -> void:
 	Audio.music("street", 1.4)
 	await get_tree().create_timer(0.25).timeout
 	await Game.fade_out(0.8)
+	Audio.stop_ambience(0.8)
 	Game.start_chapter("street")
 
 

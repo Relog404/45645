@@ -170,6 +170,7 @@ func start_chapter_flow() -> void:
 	Audio.ambience("wind", -26.0, 2.0)
 	hud.visible = false
 	Game.capture_mouse(false)
+	fade_in_from_black(0.2, 1.2)
 	await show_mission_card("ГЛАВА 2", "ЧЕРЕПАХА", "Площадь · 01:12", 3.0)
 	_begin_formation()
 

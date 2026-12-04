@@ -394,7 +394,7 @@ func start_chapter_flow() -> void:
 	Audio.music("panic", 1.6)
 	Audio.rotor_intensity(0.55)
 	Audio.ambience("wind", -16.0, 1.5)
-	Game.fade_in(1.8)
+	fade_in_from_black(0.3, 1.8)
 	phase = "intro"
 	phase_t = 0.0
 	Cards.letterbox(self, true)

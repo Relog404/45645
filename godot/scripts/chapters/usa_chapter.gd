@@ -147,7 +147,7 @@ func start_chapter_flow() -> void:
 	Audio.stop_ambience(1.5)
 	Audio.rotor_intensity(0.12)
 	Cards.letterbox(self, true)
-	Game.fade_in(2.0)
+	fade_in_from_black(0.6, 2.2)
 	await get_tree().create_timer(1.6).timeout
 	subtitle("Соединённые Штаты. Пустыня Сонора, рассвет.", "ЭПИЛОГ · 06:12", 5.2)
 	await get_tree().create_timer(6.6).timeout

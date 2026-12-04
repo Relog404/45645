@@ -288,14 +288,26 @@ func make_environment(sky_top: Color, sky_horizon: Color, ground_color: Color,
 func show_mission_card(kicker: String, title: String, sub: String, seconds: float = 3.4) -> void:
 	hud.visible = false
 	Game.capture_mouse(false)
-	await Game.fade_out(0.45)
-	await get_tree().create_timer(0.05).timeout
-	Game.fade_in(0.5)
 	Cards.mission_card(ui, kicker, title, sub, seconds)
-	await get_tree().create_timer(seconds + 1.0).timeout
+	await get_tree().create_timer(seconds + 0.95).timeout
 	hud.visible = true
 	if not paused and not finished:
 		Game.capture_mouse(true)
+
+
+func fade_in_from_black(hold: float = 0.4, seconds: float = 1.4) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 96
+	add_child(layer)
+	var rect := ColorRect.new()
+	rect.color = Color(0, 0, 0, 1)
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(rect)
+	var tw := create_tween()
+	tw.tween_interval(hold)
+	tw.tween_property(rect, "color:a", 0.0, seconds)
+	tw.tween_callback(layer.queue_free)
 
 
 func say_line(speaker: String, text: String, seconds: float = 8.0) -> void:
