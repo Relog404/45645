@@ -140,6 +140,7 @@ func _make_leg(side: float, pants: Material) -> Node3D:
 
 func _build_weapon() -> void:
 	weapon = Node3D.new()
+	weapon.name = "Weapon"
 	var steel := Mats.surface("metal.png", 2.0, Color(0.13, 0.14, 0.16))
 	steel.metallic = 0.8
 	steel.roughness = 0.4
@@ -147,9 +148,10 @@ func _build_weapon() -> void:
 	Build.box(weapon, Vector3(0.05, 0.12, 0.07), Vector3(0, -0.1, 0.12), steel)
 	var barrel := Build.cyl(weapon, 0.014, 0.016, 0.34, Vector3(0, 0.01, 0.42), steel, 8)
 	barrel.rotation.x = PI * 0.5
-	weapon.position = Vector3(0.16, 0.42, 0.34)
-	weapon.rotation = Vector3(-0.1, 0.15, 0)
-	torso.add_child(weapon)
+	# parented to the right forearm so the aim pose swings the rifle with the hand
+	weapon.position = Vector3(0, -0.3, 0.16)
+	weapon.rotation = Vector3(0.05, 0.0, 0)
+	elbow_r.add_child(weapon)
 
 	# muzzle marker for AI fire flashes
 	var m := Marker3D.new()
@@ -167,7 +169,6 @@ func head_pos() -> Vector3:
 
 
 func muzzle_pos() -> Vector3:
-	var m := get_node_or_null("Body/Torso") as Node3D
 	var marker := find_child("Muzzle", true, false)
 	if marker is Node3D:
 		return (marker as Node3D).global_position

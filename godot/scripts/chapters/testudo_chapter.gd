@@ -37,7 +37,7 @@ var beacon: Node3D
 var evac_marker: Node3D
 var escort_t: float = 0.0
 var death_timer: float = 0.0
-var slot_index: int = 0
+var in_ring: bool = false
 
 
 func build_world() -> void:
@@ -592,8 +592,11 @@ func tick(dt: float) -> void:
 		formation_ring.rotate_y(dt * 0.4)
 		if phase == "forming" and not joined:
 			var dd := player.global_position.distance_to(FORMATION_CENTER)
-			if dd < 3.4:
-				hud.hint("F — поднять щит и встать в строй", 0.5)
+			if dd < 3.4 and not in_ring:
+				in_ring = true
+				hud.hint("F — поднять щит и встать в строй", 2.5)
+			elif dd > 5.0:
+				in_ring = false
 
 	for e in enemies:
 		if e == null or not is_instance_valid(e):

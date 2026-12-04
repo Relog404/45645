@@ -47,9 +47,9 @@ func _make_hitboxes() -> void:
 	body_area.set_meta("head", false)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.62, 1.15, 0.42)
+	box.size = Vector3(0.66, 1.2, 0.46)
 	cs.shape = box
-	cs.position.y = 1.0
+	cs.position.y = 1.05
 	body_area.add_child(cs)
 	add_child(body_area)
 
@@ -61,9 +61,9 @@ func _make_hitboxes() -> void:
 	head_area.set_meta("head", true)
 	var hcs := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = 0.24
+	sphere.radius = 0.26
 	hcs.shape = sphere
-	hcs.position.y = 1.74
+	hcs.position.y = 1.8
 	head_area.add_child(hcs)
 	add_child(head_area)
 
@@ -175,7 +175,7 @@ func update_enemy(dt: float, player: Player, combat: bool) -> void:
 
 
 func _fire_shot(player: Player, dist: float) -> void:
-	var from := chest_pos()
+	var from := muzzle_pos()
 	var chest := player.global_position + Vector3(0, 1.25, 0)
 	var dir := (chest - from).normalized()
 	var miss: float = clampf(0.05 + dist * 0.0032, 0.05, 0.26) / maxf(0.4, accuracy)
