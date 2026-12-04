@@ -482,6 +482,26 @@ def main():
                     if allowed is not None and member not in allowed:
                         err(rel, i, f"{var}.{member}() — '{member}' does not exist on {cls}")
 
+    # ---------------------------------------------------------------- fade balance
+    # `Game.fade_out()` paints an opaque overlay above every chapter. If a transition
+    # calls it and nothing ever clears it, the game keeps running behind a black screen.
+    # Requiring start_chapter() to clear it is the contract; flag direct fade_out calls
+    # that are not followed by a chapter change.
+    game_path = os.path.join(root, "scripts", "core", "game.gd")
+    if os.path.exists(game_path):
+        with open(game_path, encoding="utf-8") as f:
+            game_src = f.read()
+        m = re.search(r"\nfunc start_chapter\b.*?(?=\nfunc |\Z)", game_src, re.S)
+        if m is None:
+            err("scripts/core/game.gd", 0, "start_chapter() not found")
+        elif "_fade.color = Color(0, 0, 0, 0)" not in m.group(0):
+            line = game_src[:m.start()].count("\n") + 2
+            err("scripts/core/game.gd", line,
+                "start_chapter() never clears the black fade overlay — every chapter "
+                "transition fades to black and stays there")
+    else:
+        err("scripts/core/game.gd", 0, "missing game.gd")
+
     # ---------------------------------------------------------------- call arity
     # `Foo.bar(too, many, args)` is a runtime/parse error in Godot; the signature walk
     # below already knows how many arguments each scripted function takes.

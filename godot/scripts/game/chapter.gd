@@ -24,6 +24,7 @@ var mission_title: String = ""
 
 var _pause_layer: Control
 var _mouse_captured: bool = false
+var container_holder: SubViewportContainer
 
 
 func _ready() -> void:
@@ -42,6 +43,7 @@ func _ready() -> void:
 	container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	container.add_child(viewport)
+	container_holder = container
 	add_child(container)
 
 	world = Node3D.new()
@@ -80,6 +82,10 @@ func _boot() -> void:
 
 
 func _resize_viewport() -> void:
+	# SubViewportContainer with `stretch` mirrors its own size onto the viewport and
+	# warns if we set it by hand, so only size it ourselves when there is no container.
+	if container_holder != null:
+		return
 	var sz := get_viewport_rect().size
 	viewport.size = Vector2i(maxi(320, int(sz.x)), maxi(180, int(sz.y)))
 

@@ -9,10 +9,11 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	# Mouse look is routed here so no Control can swallow the motion while the cursor is locked.
+	var chapter := Game.current as Chapter
+	if chapter == null:
+		return
 	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
-		var active: Node = Game.current
-		if active != null and active.has_method("mouse_motion"):
-			active.mouse_motion((event as InputEventMouseMotion).relative)
+		chapter.mouse_motion((event as InputEventMouseMotion).relative)
 		return
 
 	# Clicking back into the world re-captures the mouse after dialogues/pauses.
@@ -22,8 +23,7 @@ func _input(event: InputEvent) -> void:
 			return
 		if get_viewport().gui_get_hovered_control() != null:
 			return
-		var current: Node = Game.current
-		if current != null and current.has_method("capture_mouse") and not bool(current.get("paused")):
-			var current_hud = current.get("hud")
-			if not bool(current.call("is_mouse_captured")) and current_hud != null and bool(current_hud.visible):
-				current.call("capture_mouse", true)
+		if chapter.paused or chapter.hud == null or not chapter.hud.visible:
+			return
+		if not chapter.is_mouse_captured():
+			chapter.capture_mouse(true)

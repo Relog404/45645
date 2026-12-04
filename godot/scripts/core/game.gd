@@ -122,6 +122,12 @@ func start_chapter(id: String) -> void:
 	if script == null:
 		push_error("Chapter script failed to load: %s" % CHAPTER_SCRIPTS[id])
 		return
+	# A previous chapter may have faded the screen to black before switching. Nothing used
+	# to fade it back (only restart_run did), so every transition left a black screen.
+	# Clearing it here guarantees each new chapter starts visible; chapters that want
+	# their own fade call fade_in_from_black(), which paints over this.
+	if _fade != null:
+		_fade.color = Color(0, 0, 0, 0)
 	var node: Control = script.new()
 	node.name = "Chapter_" + id
 	host.add_child(node)
@@ -182,15 +188,26 @@ func show_loading(on: bool, text: String = "ЗАГРУЗКА") -> void:
 
 
 func fade_out(seconds: float = 0.6) -> void:
+	if _fade == null:
+		return
+	# a tween from a chapter that is about to be freed would die mid-fade, so the
+	# overlay is driven by Game itself (PROCESS_MODE_ALWAYS)
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 1.0, seconds)
 	await tw.finished
 
 
 func fade_in(seconds: float = 0.6) -> void:
+	if _fade == null:
+		return
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 0.0, seconds)
 	await tw.finished
+
+
+func fade_alpha() -> float:
+	## What the black overlay is currently at (0 = clear, 1 = fully black).
+	return _fade.color.a if _fade != null else 0.0
 
 
 func flash(color: Color = Color(1, 1, 1, 1), hold: float = 0.05, seconds: float = 0.9) -> void:

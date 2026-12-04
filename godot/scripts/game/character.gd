@@ -58,7 +58,8 @@ func setup(p_kind: String, with_weapon: bool = true) -> void:
 	torso.position.y = 0.92
 	body.add_child(torso)
 
-	var chest := Build.box(torso, Vector3(0.46, 0.58, 0.28), Vector3(0, 0.28, 0), shirt)
+	var chest_mesh := Build.box(torso, Vector3(0.46, 0.58, 0.28), Vector3(0, 0.28, 0), shirt)
+	chest_mesh.name = "Chest"
 	var vest_mesh := Build.box(torso, Vector3(0.5, 0.42, 0.33), Vector3(0, 0.34, 0), vest)
 	vest_mesh.name = "Vest"
 

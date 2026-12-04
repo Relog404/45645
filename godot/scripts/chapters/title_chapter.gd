@@ -77,9 +77,9 @@ func boss_placeholder() -> Node3D:
 func start_chapter_flow() -> void:
 	# pickups crawling in from the far end with headlights on
 	for i in 2:
-		var tr := City.pickup(world, Vector3(-3.0 if i == 0 else 2.4, 0, -46.0 - float(i) * 11.0),
+		var truck_node := City.pickup(world, Vector3(-3.0 if i == 0 else 2.4, 0, -46.0 - float(i) * 11.0),
 			Color(0.15, 0.16, 0.14) if i == 0 else Color(0.2, 0.15, 0.12))
-		trucks.append({"node": tr, "speed": 2.4 if i == 0 else 2.0, "z": -46.0 - float(i) * 11.0, "stop": -22.0 - float(i) * 5.0})
+		trucks.append({"node": truck_node, "speed": 2.4 if i == 0 else 2.0, "z": -46.0 - float(i) * 11.0, "stop": -22.0 - float(i) * 5.0})
 	hud.visible = false
 	call_deferred("_intro_fade")
 
@@ -323,9 +323,10 @@ func _on_start() -> void:
 	start_button.disabled = true
 	Audio.music("street", 1.4)
 	await get_tree().create_timer(0.25).timeout
-	await Game.fade_out(0.8)
 	Audio.stop_ambience(0.8)
+	await Game.fade_out(0.8)
 	Game.start_chapter("street")
+	# the title chapter is gone now; the new chapter fades itself in from black
 
 
 # --------------------------------------------------------------------------- frame
@@ -339,14 +340,14 @@ func tick(dt: float) -> void:
 	camera.look_at(focus)
 	camera.fov = 46.0
 
-	for tr in trucks:
-		var node: Node3D = tr["node"]
+	for truck in trucks:
+		var node: Node3D = truck["node"]
 		if node == null:
 			continue
-		var z: float = tr["z"]
-		if z < tr["stop"]:
-			z = minf(tr["stop"], z + tr["speed"] * dt)
-			tr["z"] = z
+		var z: float = truck["z"]
+		if z < truck["stop"]:
+			z = minf(truck["stop"], z + truck["speed"] * dt)
+			truck["z"] = z
 			node.position.z = z
 			node.position.y = sin(time * 9.0) * 0.012
 	for a in actors:

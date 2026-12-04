@@ -171,6 +171,9 @@ func _show_end_title() -> void:
 func _on_restart() -> void:
 	Audio.play("ui", -6.0, 0.9)
 	Game.reset_run()
+	Audio.music("", 1.0)
+	Audio.stop_ambience(1.0)
+	await Game.fade_out(0.8)
 	Game.start_chapter("title")
 
 

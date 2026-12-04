@@ -62,14 +62,14 @@ func build_world() -> void:
 	hud.set_hp(100.0, 100.0)
 
 
-func _add_friendly(kind: String, pos: Vector3, yaw: float, name: String) -> Character:
+func _add_friendly(kind: String, pos: Vector3, yaw: float, who: String) -> Character:
 	var c := Character.new()
 	world.add_child(c)
 	c.setup(kind, true)
 	c.global_position = pos
 	c.rotation.y = yaw
 	c.set_aim(false)
-	friendlies.append({"node": c, "name": name, "walk_target": Vector3.INF})
+	friendlies.append({"node": c, "name": who, "walk_target": Vector3.INF})
 	return c
 
 
@@ -109,8 +109,8 @@ func _start_ambush() -> void:
 	hud.hint("ЛКМ — огонь · ПКМ — прицел · R — перезарядка", 5.0)
 
 
-func _spawn_crew(tr: Dictionary) -> void:
-	var base: Vector3 = (tr["node"] as Node3D).global_position
+func _spawn_crew(truck: Dictionary) -> void:
+	var base: Vector3 = (truck["node"] as Node3D).global_position
 	var crew: int = 4 if spawned_crews % 3 == 0 else 3
 	for i in crew:
 		var e := Enemy.new()
@@ -325,22 +325,22 @@ func _pulse_marker(m: Node3D, dt: float) -> void:
 
 
 func _update_trucks(dt: float) -> void:
-	for tr in trucks:
-		if tr["state"] != "approach":
+	for truck in trucks:
+		if truck["state"] != "approach":
 			continue
-		var z: float = tr["z"] + float(tr["speed"]) * dt
-		tr["z"] = z
-		var node: Node3D = tr["node"]
+		var z: float = truck["z"] + float(truck["speed"]) * dt
+		truck["z"] = z
+		var node: Node3D = truck["node"]
 		if node != null:
 			node.global_position.z = z
 			node.position.y = sin(time * 14.0) * 0.015
-		if z >= float(tr["stop"]):
-			tr["state"] = "stopped"
+		if z >= float(truck["stop"]):
+			truck["state"] = "stopped"
 			Audio.play("explosion", -16.0, 1.3)
 			combat = true
 			if phase == "walk" or phase == "dialogue":
 				_start_dialogue()
-			_spawn_crew(tr)
+			_spawn_crew(truck)
 
 
 func _start_dialogue() -> void:
