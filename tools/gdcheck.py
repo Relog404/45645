@@ -9,11 +9,17 @@ It is NOT a compiler, but it catches the mistakes that actually break a Godot pr
     engine APIs (catches typos like `look_at_point` or `add_theme_font_size_override` misspellings)
   * `class_name` duplicates across the project
   * referenced res:// paths that do not exist
+  * members that collide with a parent class (Godot refuses to compile those)
+  * overriding a parent function with a different argument count
+  * calls to methods that the type of the receiver does not have, checked against a snapshot
+    of the official Godot 4.4 class reference (tools/godot_api/api_4_4.json)
 
 Run:  python3 tools/gdcheck.py godot
 """
 import os
 import re
+import shutil
+import subprocess
 import sys
 
 # Engine methods we allow without definition. Kept generous but explicit.
@@ -223,6 +229,22 @@ def check_refs(root, rel, text):
             err(rel, 0, f"missing referenced resource {p}")
 
 
+def syntax_gate(files, root):
+    """Real grammar check when gdtoolkit is around; silent no-op otherwise."""
+    exe = shutil.which("gdparse")
+    if exe is None:
+        return 0
+    bad = []
+    for path in files:
+        proc = subprocess.run([exe, path], capture_output=True, text=True)
+        if proc.returncode != 0:
+            first = [l for l in (proc.stdout + proc.stderr).split("\n") if l.strip()][:4]
+            bad.append((os.path.relpath(path, root), " / ".join(first)))
+    for rel, msg in bad:
+        err(rel, 0, f"syntax: {msg}")
+    return len(bad)
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else "godot"
     class_names = {}
@@ -231,6 +253,7 @@ def main():
         for name in sorted(names):
             if name.endswith(".gd"):
                 files.append(os.path.join(dirpath, name))
+    syntax_gate(files, root)
     for path in files:
         rel = os.path.relpath(path, root)
         cn = check_file(path, rel)
@@ -267,6 +290,156 @@ def main():
                 rel = os.path.relpath(path, root)
                 line = text[:m.start()].count("\n") + 1
                 err(rel, line, f"{owner}.{member}() is not defined in {owner}")
+    # ---------------------------------------------------------------- inheritance safety
+    # A var/const/signal in a subclass that the parent already declares is a hard compile
+    # error in Godot 4; an override must keep the parent's argument count.
+    scripts_meta = {}
+    for path in files:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        cn = re.search(r"^class_name\s+(\w+)", text, re.M)
+        base = re.search(r"^extends\s+(\w+)", text, re.M)
+        # anonymous chapter scripts key by their file stem, matching Game.CHAPTER_SCRIPTS
+        key = cn.group(1) if cn else os.path.basename(path)[:-3]
+        data = {"base": base.group(1) if base else "", "vars": {}, "funcs": {},
+                "path": os.path.relpath(path, root)}
+        for i, line in enumerate(text.split("\n"), 1):
+            if not line or line[0] in " \t#":
+                continue
+            m = re.match(r"(?:@export\w*\s+)?(?:static\s+)?(?:var|const|signal|enum)\s+(\w+)", line)
+            if m:
+                data["vars"][m.group(1)] = i
+            m = re.match(r"(?:static\s+)?func\s+(\w+)\s*\((.*)\)", line)
+            if m:
+                args = m.group(2).strip()
+                n = 0 if not args else len([a for a in re.split(r",(?![^()]*\))", args) if a.strip()])
+                data["funcs"][m.group(1)] = (i, n)
+        scripts_meta[key] = data
+    # native members: only the handful of bases the project touches, kept explicit on purpose
+    NATIVE = {
+        "Node": {"_ready", "_process", "_physics_process", "_input", "_unhandled_input", "_enter_tree",
+                 "_exit_tree", "_notification", "_init", "name", "owner", "process_mode", "ready"},
+        "Control": {"size", "position", "rotation", "scale", "modulate", "visible", "mouse_filter",
+                    "anchor_left", "anchor_top", "anchor_right", "anchor_bottom", "offset_left",
+                    "offset_top", "offset_right", "offset_bottom", "custom_minimum_size", "theme"},
+        "CanvasItem": {"visible", "modulate", "position", "rotation", "scale", "material"},
+        "CharacterBody3D": {"velocity", "floor_max_angle", "safe_margin", "up_direction"},
+        "Node3D": {"position", "rotation", "scale", "transform", "basis", "global_transform",
+                   "global_position", "top_level", "visible"},
+        "RefCounted": set(),
+        "PanelContainer": {"size"},
+    }
+    reported = set()
+    for cls, data in sorted(scripts_meta.items()):
+        base = data["base"]
+        seen = set()
+        while base and base not in seen:
+            seen.add(base)
+            if base in scripts_meta:
+                other = scripts_meta[base]
+                for name, line in data["vars"].items():
+                    if name in other["vars"]:
+                        key = (cls, name)
+                        if key not in reported:
+                            reported.add(key)
+                            err(scripts_meta[cls].get("path", cls + ".gd"), line,
+                                f"member '{name}' already declared in parent {base} "
+                                f"(line {other['vars'][name]}) — Godot refuses to compile this")
+                for name, (line, nargs) in data["funcs"].items():
+                    if name in other["funcs"] and other["funcs"][name][1] != nargs:
+                        key = (cls, name)
+                        if key not in reported:
+                            reported.add(key)
+                            err(scripts_meta[cls].get("path", cls + ".gd"), line,
+                                f"override '{name}' takes {nargs} args, parent {base} takes "
+                                f"{other['funcs'][name][1]}")
+                base = other["base"]
+            else:
+                natives = NATIVE.get(base, set())
+                for name, line in data["vars"].items():
+                    if name in natives:
+                        key = (cls, name)
+                        if key not in reported:
+                            reported.add(key)
+                            err(scripts_meta[cls].get("path", cls + ".gd"), line,
+                                f"member '{name}' already exists in native {base}")
+                break
+
+    # ---------------------------------------------------------------- engine API surface
+    # Resolve each `var.member(` against a snapshot of the Godot 4.4 class reference.
+    api_path = os.path.join(os.path.dirname(__file__), "godot_api", "api_4_4.json")
+    if os.path.exists(api_path):
+        import json
+        with open(api_path, encoding="utf-8") as f:
+            API = json.load(f)
+
+        def api_members(cls):
+            seen, out = set(), set()
+            while cls and cls not in seen and cls in API:
+                seen.add(cls)
+                out.update(API[cls]["members"])
+                cls = API[cls]["inherits"]
+            return out
+
+        def script_members_of(cls):
+            # walk the whole scripted chain, then the native base's API
+            d = scripts_meta.get(cls)
+            if d is None:
+                return None
+            out = set()
+            base = cls
+            guard = 0
+            while base in scripts_meta and guard < 12:
+                out |= set(scripts_meta[base]["vars"]) | set(scripts_meta[base]["funcs"])
+                base = scripts_meta[base]["base"]
+                guard += 1
+            return out | api_members(base)
+
+        # typing the engine will infer from `var x: T`, `var x := T.new()`, parameters typed
+        for path in files:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            rel = os.path.relpath(path, root)
+            typed = {}
+            for m in re.finditer(r"\bvar\s+(\w+)\s*:\s*([A-Z]\w*)", text):
+                typed[m.group(1)] = m.group(2)
+            for m in re.finditer(r"\bvar\s+(\w+)\s*:?=\s*([A-Z]\w*)\.new\(", text):
+                typed[m.group(1)] = m.group(2)
+            # `var e := Enemy.new()` / `var e: Enemy = ...` / `for e in typed_array`
+            for m in re.finditer(r"\bvar\s+(\w+)\s*(?::=\s*|:\s*([A-Z]\w*)\s*=\s*)([A-Z]\w*)\.new\(", text):
+                typed[m.group(1)] = m.group(2) or m.group(3)
+            for m in re.finditer(r"\bvar\s+(\w+)\s*:\s*([A-Z]\w+)\s*=\s*", text):
+                typed[m.group(1)] = m.group(2)
+            # a bare `Node.new()` / untyped value must not be asserted against Node's API
+            typed = {k: v for k, v in typed.items() if v not in ("Node", "Object", "Variant")}
+            for m in re.finditer(r"\bfor\s+(\w+)\s+in\s+(\w+)", text):
+                arr_cls = typed.get(m.group(2))
+                if arr_cls:
+                    typed.setdefault(m.group(1), arr_cls)
+            for m in re.finditer(r"\bfunc\s+\w+\s*\(([^)]*)\)", text):
+                for a in m.group(1).split(","):
+                    am = re.match(r"\s*(\w+)\s*:\s*([A-Z]\w*)", a)
+                    # a parameter must not clobber a local's inferred type (`func f(e: Node)`
+                    # elsewhere in the file shouldn't turn `e := Enemy.new()` into Node)
+                    if am:
+                        typed.setdefault(am.group(1), am.group(2))
+            for i, line in enumerate(text.split("\n"), 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                for m in re.finditer(r"\b([a-z_]\w*)\.([a-z_]\w*)\s*\(", line):
+                    var, member = m.group(1), m.group(2)
+                    cls = typed.get(var)
+                    if cls is None:
+                        continue
+                    if cls in scripts_meta:
+                        allowed = script_members_of(cls)
+                    elif cls in API:
+                        allowed = api_members(cls)
+                    else:
+                        continue
+                    if allowed is not None and member not in allowed:
+                        err(rel, i, f"{var}.{member}() — '{member}' does not exist on {cls}")
+
     leftover = []
     for rel, n, name in unknown_calls:
         if name in project_members:
@@ -277,6 +450,8 @@ def main():
         for p in problems:
             print("  " + p)
         sys.exit(1)
+    # sanity: the inheritance pass must be reachable
+    assert "scripts_meta" in dir() and len(scripts_meta) >= 5, "inheritance pass did not run"
     if leftover:
         print(f"⚠ {len(leftover)} unresolved call(s) — verify these are engine APIs:")
         for l in leftover[:40]:
