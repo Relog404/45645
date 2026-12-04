@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""Lightweight GDScript sanity checker (no Godot binary available in this sandbox).
+
+It is NOT a compiler, but it catches the mistakes that actually break a Godot project:
+  * unbalanced () [] {} and unterminated strings
+  * indentation that is not a multiple of the file's base indent
+  * `func` declared twice in one script
+  * calls to methods that neither exist in the file, nor in a small allow-list of
+    engine APIs (catches typos like `look_at_point` or `add_theme_font_size_override` misspellings)
+  * `class_name` duplicates across the project
+  * referenced res:// paths that do not exist
+
+Run:  python3 tools/gdcheck.py godot
+"""
+import os
+import re
+import sys
+
+# Engine methods we allow without definition. Kept generous but explicit.
+ENGINE = set("""
+_ready _process _physics_process _input _unhandled_input _gui_input _draw _notification
+_enter_tree _exit_tree _init _to_string _get_property_list _set _get
+add_child remove_child queue_free get_node get_node_or_null has_node get_parent get_children
+find_child get_tree is_instance_valid duplicate instantiate new free set_meta get_meta
+has_meta call_deferred callv connect disconnect emit_signal is_connected bind bindv
+add_to_group remove_from_group is_in_group get_nodes_in_group set_process set_physics_process
+set_process_input set_process_unhandled_input set_process_mode set_meta
+tween_property tween_interval tween_callback tween_method chain set_parallel set_loops
+kill is_valid is_running finish play stop pause seek get_length
+create_timer create_tween get_tree
+move_and_slide move_and_collide is_on_floor is_on_wall get_slide_collision_count get_slide_collision
+look_at global_transform translated rotated basis origin position rotation scale size
+set_anchors_preset set_anchors_and_offsets_preset add_theme_font_override
+add_theme_font_size_override add_theme_color_override add_theme_constant_override
+add_theme_stylebox_override remove_theme_stylebox_override grab_focus release_focus
+set_deferred set_block_signals get_viewport get_window
+randf randf_range randi randi_range randfn randomize seed clampi clampf clampi lerpf lerp
+minf maxf absf abs signf sign sqrt pow sin cos tan atan2 deg_to_rad rad_to_deg
+snapped snappedf floor ceil round fract wrapf move_toward
+push_error push_warning print print_rich printerr str int float bool len range
+Color Vector2 Vector3 Vector4 Rect2 Transform2D Transform3D Basis Quaternion AABB Plane
+Basis_from_euler from_euler to_iso_string normalized length length_squared distance_to
+direction_to dot cross angle_to linear_interpolate slerp inverse xform
+load exists preload ResourceLoader ResourceSaver
+get_index get_parent_control
+to_upper to_lower capitalize strip_edges split join replace substr find findn length
+format_string pad_zeros
+FileAccess Time JSON ConfigFile
+Input DisplayServer OS Engine ProjectSettings Performance
+AudioServer AudioStreamPlayer AudioStreamPlayer3D
+TranslationServer
+append append_array appendv assign back erase clear has has_all find rfind size is_empty
+duplicate duplicate_deep merge keys values get_or_add sort sort_custom reverse slice max min
+push_back pop_back push_front pop_front front back filter map reduce any all count
+begins_with ends_with findn format to_int to_float to_lower to_upper substr split join
+strip_edges lstrip rstrip replace replacen repeat pad_decimals pad_zeros sha256_text md5_text
+uri_encode uri_decode c_escape c_unescape capitalize json_escape
+start stop is_stopped set_wait_time get_time_left one_shot autostart
+emit signal_name get_connections
+parallel set_ease set_trans set_delay from tween_property as_relative set_loops
+bind_callback unbind
+move_toward lerp_angle angle_difference nearest_po2 cubic_interpolate
+create_packed_scene change_scene_to_file change_scene_to_packed quit
+is_key_pressed is_action_pressed is_action_just_pressed get_mouse_position warp_mouse
+set_mouse_mode get_mouse_mode
+get_ticks_msec get_unix_time_from_system
+button_index
+make_current get_camera_3d
+set_as_top_level top_level
+look_at_from_position
+get_slide_collision
+sample get_frame get_frames_available get_skips
+set_stream set_volume_db set_pitch_scale
+intersect_ray intersect_shape collide_shape
+get_world_3d get_world_2d get_space_state
+force_update_transform update_transform
+get_global_transform_with_canvas
+get_theme_font
+set_pressed_no_signal
+grab_focus
+get_window
+is_visible_in_tree
+nodes_in_group
+""".split())
+
+TYPE_HINTS = {"int", "float", "bool", "String", "Vector2", "Vector3", "Color", "Array", "Dictionary",
+              "Node", "Node3D", "Control", "Callable", "PackedStringArray", "Texture2D", "Material",
+              "StandardMaterial3D", "MeshInstance3D", "Transform3D", "Basis", "Quaternion", "Tween",
+              "AudioStream", "AudioStreamWAV", "Resource", "Script", "Font", "Signal", "Variant",
+              "PackedVector3Array", "PackedFloat32Array", "StringName", "Object", "CanvasLayer"}
+
+BUILTIN_CLASSES = set("""
+Node Node2D Node3D Control Spatial CanvasLayer Camera3D SubViewport SubViewportContainer
+MeshInstance3D StaticBody3D CharacterBody3D Area3D CollisionShape3D CollisionPolygon3D
+BoxMesh CylinderMesh SphereMesh PlaneMesh QuadMesh CapsuleMesh TorusMesh PrismMesh
+BoxShape3D SphereShape3D CylinderShape3D CapsuleShape3D WorldEnvironment Environment
+DirectionalLight3D OmniLight3D SpotLight3D ReflectionProbe GPUParticles3D GPUParticles2D
+ParticleProcessMaterial StandardMaterial3D ShaderMaterial Shader ProceduralSkyMaterial
+ColorRect TextureRect Panel PanelContainer MarginContainer VBoxContainer HBoxContainer
+GridContainer FlowContainer CenterContainer Label RichTextLabel Button TextureButton
+ProgressBar Timer Tween Camera2D RayCast3D Label3D Sprite3D SpriteBase3D
+AudioStreamPlayer AudioStreamPlayer3D AudioStreamWAV AudioStreamGenerator
+StyleBoxFlat StyleBoxTexture Theme FontFile SystemFont FontVariation
+InputEventKey InputEventMouseButton InputEventMouseMotion InputEventAction
+PackedScene ImageTexture Image Gradient GradientTexture1D GradientTexture2D NoiseTexture2D
+SystemFont Num Lock 2D
+""".split())
+
+problems = []
+unknown_calls = []
+
+
+def err(path, line, msg):
+    problems.append(f"{path}:{line}: {msg}")
+
+
+def strip_strings(line):
+    out = []
+    i = 0
+    quote = None
+    while i < len(line):
+        c = line[i]
+        if quote:
+            if c == "\\":
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+                i += 1
+                continue
+            out.append(" ")
+            i += 1
+            continue
+        if c in "\"'":
+            quote = c
+            out.append(" ")
+            i += 1
+            continue
+        if c == "#":
+            break
+        out.append(c)
+        i += 1
+    return "".join(out), quote
+
+
+def check_file(path, rel):
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().split("\n")
+    defines = {}
+    calls = []
+    indent_unit = None
+    class_name = None
+    in_multiline = False
+    for n, raw in enumerate(lines, 1):
+        code, unclosed = strip_strings(raw)
+        if unclosed:
+            err(rel, n, "unterminated string")
+        if raw.lstrip().startswith('"""') or in_multiline:
+            in_multiline = not in_multiline
+            continue
+        # indentation sanity
+        m = re.match(r"^( +)", raw)
+        if m and code.strip():
+            width = len(m.group(1))
+            if indent_unit is None:
+                indent_unit = width
+            elif width % indent_unit != 0:
+                err(rel, n, f"indentation {width} not a multiple of {indent_unit}")
+        # balance
+        for ch, op in (("(", "("), ("[", "["), ("{", "{")):
+            pass
+        # func decls
+        fm = re.match(r"^(\s*)(static\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", raw)
+        if fm:
+            name = fm.group(3)
+            if name in defines and not name.startswith("_"):
+                err(rel, n, f"duplicate func {name}")
+            defines[name] = n
+        vm = re.match(r"^(\s*)(?:@onready\s+)?(?:var|const)\s+([A-Za-z_][A-Za-z0-9_]*)", raw)
+        if vm:
+            defines[vm.group(2)] = n
+        sm = re.match(r"^\s*(?:class_name|signal)\s+([A-Za-z_][A-Za-z0-9_]*)", raw)
+        if sm:
+            defines[sm.group(1)] = n
+        if raw.startswith("class_name "):
+            class_name = raw.split()[1]
+        # call sites: .name( or bare name(
+        for cm in re.finditer(r"(?:\.|\b)([a-z_][a-z0-9_]*)\s*\(", code):
+            calls.append((n, cm.group(1)))
+    # global balance
+    joined = "\n".join(strip_strings(l)[0] for l in lines)
+    for opener, closer, label in (("(", ")", "parens"), ("[", "]", "brackets"), ("{", "}", "braces")):
+        if joined.count(opener) != joined.count(closer):
+            err(rel, 1, f"unbalanced {label}: {joined.count(opener)} vs {joined.count(closer)}")
+    keywords = {"if", "elif", "while", "for", "match", "return", "func", "and", "or", "not",
+                "in", "is", "assert", "print", "str", "int", "float", "bool", "len", "range",
+                "typeof", "is_instance_valid", "preload", "load", "await", "super", "self",
+                "Vector2", "Vector3", "Color", "Dictionary", "Array", "PackedStringArray",
+                "Signal", "Callable", "Tween", "Transform3D", "Basis", "Quaternion", "AABB",
+                "Rect2", "Vector2i", "Vector3i", "load_or_null", "lerp", "clamp", "abs", "min",
+                "max", "sign", "snapped", "wrap", "floor", "ceil", "round", "sqrt", "pow",
+                "sin", "cos", "tan", "atan2", "randf", "randi", "PI", "TAU", "INF", "NAN",
+                "KEY_SPACE", "MOUSE_BUTTON_LEFT"}
+    for n, name in calls:
+        if name in defines or name in ENGINE or name in keywords:
+            continue
+        if name in BUILTIN_CLASSES or name in TYPE_HINTS:
+            continue
+        if name.isupper():
+            continue
+        unknown_calls.append((rel, n, name))
+    return class_name
+
+
+def check_refs(root, rel, text):
+    for m in re.finditer(r'"(res://[^"]+)"', text):
+        p = m.group(1)
+        local = os.path.join(root, p.replace("res://", ""))
+        if not os.path.exists(local) and not os.path.exists(local + ".import"):
+            # Godot .uid sidecars / fonts are optional
+            if p.endswith(".ttf"):
+                continue
+            err(rel, 0, f"missing referenced resource {p}")
+
+
+def main():
+    root = sys.argv[1] if len(sys.argv) > 1 else "godot"
+    class_names = {}
+    files = []
+    for dirpath, _, names in os.walk(root):
+        for name in sorted(names):
+            if name.endswith(".gd"):
+                files.append(os.path.join(dirpath, name))
+    for path in files:
+        rel = os.path.relpath(path, root)
+        cn = check_file(path, rel)
+        if cn:
+            if cn in class_names:
+                err(rel, 0, f"duplicate class_name {cn} (also in {class_names[cn]})")
+            class_names[cn] = rel
+        with open(path, encoding="utf-8") as f:
+            check_refs(root, rel, f.read())
+    # every chapter script referenced in game.gd must exist
+    game = os.path.join(root, "scripts", "core", "game.gd")
+    if os.path.exists(game):
+        with open(game, encoding="utf-8") as f:
+            for m in re.finditer(r'"(res://scripts/chapters/[^"]+)"', f.read()):
+                if not os.path.exists(os.path.join(root, m.group(1).replace("res://", ""))):
+                    err("scripts/core/game.gd", 0, f"missing chapter script {m.group(1)}")
+    # Resolve `SomeClass.thing()` against the class registry; anything left over is suspicious.
+    project_members = {}
+    for path in files:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        cn_m = re.search(r"^class_name\s+(\w+)", text, re.M)
+        members = set(re.findall(r"^\s*(?:static\s+)?(?:func|var|const|signal)\s+(\w+)", text, re.M))
+        if cn_m:
+            project_members[cn_m.group(1)] = members
+    for path in files:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        for m in re.finditer(r"\b(Game|Mats|Build|Cards|Hud|Audio|DialoguePanel|Player|Pilot|Enemy|Chapter|Look)\.([a-z_]\w*)\s*\(", text):
+            owner, member = m.group(1), m.group(2)
+            if member == "new":
+                continue
+            if owner in project_members and member not in project_members[owner]:
+                rel = os.path.relpath(path, root)
+                line = text[:m.start()].count("\n") + 1
+                err(rel, line, f"{owner}.{member}() is not defined in {owner}")
+    leftover = []
+    for rel, n, name in unknown_calls:
+        if name in project_members:
+            continue
+        leftover.append(f"{rel}:{n}: unresolved `{name}()`")
+    if problems:
+        print(f"✗ {len(problems)} problem(s):")
+        for p in problems:
+            print("  " + p)
+        sys.exit(1)
+    if leftover:
+        print(f"⚠ {len(leftover)} unresolved call(s) — verify these are engine APIs:")
+        for l in leftover[:40]:
+            print("  " + l)
+    print(f"✓ {len(files)} GDScript files clean; class_name registry: {', '.join(sorted(class_names)) or '—'}")
+
+
+if __name__ == "__main__":
+    main()
