@@ -23,7 +23,6 @@ var finished: bool = false
 var mission_title: String = ""
 
 var _pause_layer: Control
-var _pause_menu: Control
 var _mouse_captured: bool = false
 
 

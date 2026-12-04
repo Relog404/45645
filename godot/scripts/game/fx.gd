@@ -111,25 +111,25 @@ func blood(point: Vector3, dir: Vector3) -> void:
 	impact(point, dir, "blood")
 
 
-func explosion(pos: Vector3, scale: float = 1.0) -> void:
+func explosion(pos: Vector3, power: float = 1.0) -> void:
 	# flash sprite
 	var s := Sprite3D.new()
 	s.texture = Mats.tex("flash.png")
-	s.pixel_size = 0.02 * scale
+	s.pixel_size = 0.02 * power
 	s.shaded = false
 	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	s.global_position = pos
 	add_child(s)
 	var tw := s.create_tween()
-	tw.tween_property(s, "scale", Vector3.ONE * 4.0 * scale, 0.35).set_ease(Tween.EASE_OUT)
+	tw.tween_property(s, "scale", Vector3.ONE * 4.0 * power, 0.35).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(s.queue_free)
 
 	# fire light
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.6, 0.25)
-	light.light_energy = 8.0 * scale
-	light.omni_range = 14.0 * scale
+	light.light_energy = 8.0 * power
+	light.omni_range = 14.0 * power
 	light.global_position = pos
 	add_child(light)
 	var lt := light.create_tween()
@@ -140,10 +140,10 @@ func explosion(pos: Vector3, scale: float = 1.0) -> void:
 	for i in 6:
 		var puff := Sprite3D.new()
 		puff.texture = Mats.tex("smoke.png")
-		puff.pixel_size = 0.02 * scale
+		puff.pixel_size = 0.02 * power
 		puff.shaded = false
 		puff.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		puff.global_position = pos + Vector3(randf_range(-1, 1), randf_range(0, 1.2), randf_range(-1, 1)) * scale
+		puff.global_position = pos + Vector3(randf_range(-1, 1), randf_range(0, 1.2), randf_range(-1, 1)) * power
 		puff.modulate = Color(0.5, 0.5, 0.52, 0.85)
 		add_child(puff)
 		var pt := puff.create_tween()
@@ -166,7 +166,6 @@ func debris(pos: Vector3, count: int = 8, color: Color = Color(0.35, 0.33, 0.3))
 		m.global_position = pos + Vector3(randf_range(-0.4, 0.4), randf_range(0.1, 0.6), randf_range(-0.4, 0.4))
 		add_child(m)
 		var vel := Vector3(randf_range(-3, 3), randf_range(3, 7), randf_range(-3, 3))
-		var t := 0.0
 		var dur := randf_range(0.9, 1.6)
 		var start := m.global_position
 		var spin := Vector3(randf_range(-8, 8), randf_range(-8, 8), randf_range(-8, 8))

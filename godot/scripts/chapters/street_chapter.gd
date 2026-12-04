@@ -87,7 +87,7 @@ func start_chapter_flow() -> void:
 
 
 # --------------------------------------------------------------------------- firefight
-func start_ambush() -> void:
+func _start_ambush() -> void:
 	if phase == "ambush":
 		return
 	phase = "ambush"

@@ -182,6 +182,7 @@ def check_file(path, rel):
             if name in defines and not name.startswith("_"):
                 err(rel, n, f"duplicate func {name}")
             defines[name] = n
+        # any `var`/`const` at any indent is a name in scope for our purposes
         vm = re.match(r"^(\s*)(?:@onready\s+)?(?:var|const)\s+([A-Za-z_][A-Za-z0-9_]*)", raw)
         if vm:
             defines[vm.group(2)] = n
@@ -190,9 +191,12 @@ def check_file(path, rel):
             defines[sm.group(1)] = n
         if raw.startswith("class_name "):
             class_name = raw.split()[1]
-        # call sites: .name( or bare name(
-        for cm in re.finditer(r"(?:\.|\b)([a-z_][a-z0-9_]*)\s*\(", code):
-            calls.append((n, cm.group(1)))
+        # call sites: `.name(` (method on something) or bare `name(` (unqualified)
+        for cm in re.finditer(r"(?P<dot>\.)?\b(?P<name>[A-Za-z_][a-z0-9_]*)\s*\(", code):
+            if cm.group("name") in ("if", "elif", "else", "while", "for", "match", "return",
+                                    "and", "or", "not", "in", "is", "await", "assert", "print"):
+                continue
+            calls.append((n, cm.group("name"), cm.group("dot") is not None))
     # global balance
     joined = "\n".join(strip_strings(l)[0] for l in lines)
     for opener, closer, label in (("(", ")", "parens"), ("[", "]", "brackets"), ("{", "}", "braces")):
@@ -207,8 +211,25 @@ def check_file(path, rel):
                 "max", "sign", "snapped", "wrap", "floor", "ceil", "round", "sqrt", "pow",
                 "sin", "cos", "tan", "atan2", "randf", "randi", "PI", "TAU", "INF", "NAN",
                 "KEY_SPACE", "MOUSE_BUTTON_LEFT"}
-    for n, name in calls:
-        if name in defines or name in ENGINE or name in keywords:
+    params = set()
+    for pm in re.finditer(r"\bfunc\s+\w*\s*\(([^)]*)\)", joined):
+        for a in pm.group(1).split(","):
+            am = re.match(r"\s*(\w+)", a)
+            if am:
+                params.add(am.group(1))
+    # lambda params: func(x) -> ...
+    for lm in re.finditer(r"\bfunc\s*\(([^)]*)\)", joined):
+        for a in lm.group(1).split(","):
+            am = re.match(r"\s*(\w+)", a)
+            if am:
+                params.add(am.group(1))
+    # `for x in ...` also introduces a name
+    loop_vars = set(re.findall(r"\bfor\s+(\w+)\s+in\b", joined))
+    known_here = set(defines) | params | loop_vars
+    for n, name, dotted in calls:
+        if dotted:
+            continue          # receiver is typed and checked by the API pass
+        if name in known_here or name in ENGINE or name in keywords:
             continue
         if name in BUILTIN_CLASSES or name in TYPE_HINTS:
             continue
@@ -303,17 +324,38 @@ def main():
         key = cn.group(1) if cn else os.path.basename(path)[:-3]
         data = {"base": base.group(1) if base else "", "vars": {}, "funcs": {},
                 "path": os.path.relpath(path, root)}
-        for i, line in enumerate(text.split("\n"), 1):
+        text_lines = text.split("\n")
+        for i, line in enumerate(text_lines, 1):
             if not line or line[0] in " \t#":
                 continue
             m = re.match(r"(?:@export\w*\s+)?(?:static\s+)?(?:var|const|signal|enum)\s+(\w+)", line)
             if m:
                 data["vars"][m.group(1)] = i
-            m = re.match(r"(?:static\s+)?func\s+(\w+)\s*\((.*)\)", line)
+            m = re.match(r"(?:static\s+)?func\s+(\w+)\s*\(", line)
             if m:
-                args = m.group(2).strip()
-                n = 0 if not args else len([a for a in re.split(r",(?![^()]*\))", args) if a.strip()])
-                data["funcs"][m.group(1)] = (i, n)
+                # the signature may wrap onto several lines, and defaults may contain
+                # parentheses (`Color(1, 1, 1)`), so walk to the matching close paren
+                sig, depth, j, col = "", 0, i - 1, line.index("(")
+                while j < len(text_lines):
+                    chunk = text_lines[j][col:] if j == i - 1 else text_lines[j]
+                    for ch in chunk:
+                        if ch == "(":
+                            depth += 1
+                            if depth == 1:
+                                continue
+                        elif ch == ")":
+                            depth -= 1
+                            if depth == 0:
+                                break
+                        if depth >= 1:
+                            sig += ch
+                    if depth == 0:
+                        break
+                    j += 1
+                    col = 0
+                parts = [a for a in re.split(r",(?![^()]*\))", sig) if a.strip()]
+                required = len([a for a in parts if "=" not in a])
+                data["funcs"][m.group(1)] = (i, required, len(parts))
         scripts_meta[key] = data
     # native members: only the handful of bases the project touches, kept explicit on purpose
     NATIVE = {
@@ -345,14 +387,14 @@ def main():
                             err(scripts_meta[cls].get("path", cls + ".gd"), line,
                                 f"member '{name}' already declared in parent {base} "
                                 f"(line {other['vars'][name]}) — Godot refuses to compile this")
-                for name, (line, nargs) in data["funcs"].items():
-                    if name in other["funcs"] and other["funcs"][name][1] != nargs:
+                for name, (line, _req, nargs) in data["funcs"].items():
+                    if name in other["funcs"] and other["funcs"][name][2] != nargs:
                         key = (cls, name)
                         if key not in reported:
                             reported.add(key)
                             err(scripts_meta[cls].get("path", cls + ".gd"), line,
                                 f"override '{name}' takes {nargs} args, parent {base} takes "
-                                f"{other['funcs'][name][1]}")
+                                f"{other['funcs'][name][2]}")
                 base = other["base"]
             else:
                 natives = NATIVE.get(base, set())
@@ -440,11 +482,167 @@ def main():
                     if allowed is not None and member not in allowed:
                         err(rel, i, f"{var}.{member}() — '{member}' does not exist on {cls}")
 
-    leftover = []
+    # ---------------------------------------------------------------- call arity
+    # `Foo.bar(too, many, args)` is a runtime/parse error in Godot; the signature walk
+    # below already knows how many arguments each scripted function takes.
+    def scan_args(text, open_idx):
+        depth, i, buf = 0, open_idx, ""
+        while i < len(text):
+            ch = text[i]
+            if ch == "(":
+                depth += 1
+                if depth == 1:
+                    i += 1
+                    continue
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            if depth >= 1:
+                buf += ch
+            i += 1
+        args, depth, cur = [], 0, ""
+        for ch in buf:
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+            if ch == "," and depth == 0:
+                args.append(cur)
+                cur = ""
+            else:
+                cur += ch
+        if cur.strip():
+            args.append(cur)
+        return [a for a in args if a.strip()]
+
+    def func_range(key):
+        out, seen = {}, set()
+        while key in scripts_meta and key not in seen:
+            seen.add(key)
+            for name, info in scripts_meta[key]["funcs"].items():
+                out.setdefault(name, (info[1], info[2]))
+            key = scripts_meta[key]["base"]
+        return out
+
+    for path in files:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        rel = os.path.relpath(path, root)
+        for m in re.finditer(r"\b([A-Z]\w+)\.(\w+)\s*\(", text):
+            cls, fn = m.group(1), m.group(2)
+            if cls not in scripts_meta:
+                continue
+            sigs = func_range(cls)
+            if fn not in sigs:
+                continue
+            required, maximum = sigs[fn]
+            got = len(scan_args(text, m.end() - 1))
+            if got < required or got > maximum:
+                line = text[:m.start()].count("\n") + 1
+                expected = (str(required) if required == maximum
+                            else f"{required}..{maximum}")
+                err(rel, line, f"{cls}.{fn}() called with {got} args, signature takes {expected}")
+
+    # ---------------------------------------------------------------- float % float
+    # Godot's `%` is integer-only: `a % b` where either side is a float is a hard parse
+    # error ("Invalid operands \"float\" and \"float\" for \"%\" operator").
+    FLOAT_LITERAL = re.compile(r"(?<![\w.])-?\d+\.\d*")
+    for path in files:
+        with open(path, encoding="utf-8") as f:
+            source = f.read()
+        rel = os.path.relpath(path, root)
+        # names known to hold floats in this file: `var x: float`, `var x := 1.5`, params
+        float_names = set(re.findall(r"\bvar\s+(\w+)\s*:\s*float\b", source))
+        float_names |= set(re.findall(r"\bvar\s+(\w+)\s*:=\s*-?\d+\.\d*", source))
+        for m in re.finditer(r"\bfunc\s+\w+\s*\(([^)]*)\)", source):
+            for a in m.group(1).split(","):
+                am = re.match(r"\s*(\w+)\s*:\s*float\b", a)
+                if am:
+                    float_names.add(am.group(1))
+        for i, line in enumerate(source.split("\n"), 1):
+            code = strip_strings(line)[0]
+            if code.lstrip().startswith("#") or "%" not in code:
+                continue
+            # ignore format strings and the trailing `%` operator of string formatting
+            # operands may be parenthesised: `(i * 3.7) % 16.0`
+            # an operand is a single token, optionally parenthesised/bracketed arithmetic
+            OPERAND = r"(?:\([^()]*\)|[\w.]+)"
+            for pm in re.finditer(r"(" + OPERAND + r")\s*%\s*(" + OPERAND + r")", code):
+                left, right = pm.group(1).strip(), pm.group(2).strip()
+                # `-1.0 if i % 2` — skip when the left token belongs to another expression
+                if left.startswith(("-", "=", "!")) or left in ("+", "-", "*", "/"):
+                    continue
+                def is_float(expr):
+                    return bool(FLOAT_LITERAL.search(expr)) or any(
+                        re.search(r"\b" + re.escape(n) + r"\b", expr) for n in float_names)
+                if not left:
+                    # `"...%s" % x` — the string was stripped, so an empty left side
+                    # means this is format(), never arithmetic
+                    continue
+                if is_float(left) or is_float(right):
+                    err(rel, i, f"`%` needs integers but '{left} % {right}' has a float — "
+                                f"use fmod() (Godot parse error)")
+                    break
+
+    # ---------------------------------------------------------------- bare-call resolution
+    # A bare `foo()` inside a script must be: declared in that script, inherited from a
+    # scripted parent, a global engine function, or an autoload method. Anything else is a
+    # hard Godot parse error ("Function foo() not found in base self") — not a warning.
+    autoloads = {"Game": "Game", "Audio": "Audio", "Mats": "Mats", "Build": "Build",
+                 "Cards": "Cards", "Hud": "Hud", "DialoguePanel": "DialoguePanel"}
+    GLOBALS = {
+        "fmod", "exp", "log", "floor", "ceil", "round", "abs", "sign", "sqrt", "pow",
+        "clamp", "clampi", "clampf", "lerp", "lerpf", "min", "max", "minf", "maxf",
+        "snapped", "snappedf", "wrap", "wrapf", "fposmod", "posmod", "deg_to_rad",
+        "rad_to_deg", "randf", "randf_range", "randi", "randi_range", "randfn", "seed",
+        "randomize", "print", "print_rich", "printerr", "printt", "prints", "push_error",
+        "push_warning", "str", "int", "float", "bool", "len", "range", "absf", "signf",
+        "type_string", "is_instance_valid", "is_instance_of", "preload", "load",
+        "assert", "hash", "instance_from_id", "weakref", "typeof", "char", "ord",
+        "var_to_str", "str_to_var", "Color", "Vector2", "Vector3", "Vector4", "Basis",
+        "Transform3D", "Quaternion", "Rect2", "AABB", "Plane", "Callable", "Signal",
+        "Array", "Dictionary", "PackedStringArray", "PackedFloat32Array",
+        "PackedVector3Array", "PackedInt32Array", "Vector2i", "Vector3i", "Rect2i",
+        "StringName", "NodePath", "Time", "Input", "Engine", "OS", "DisplayServer",
+        "ProjectSettings", "ResourceLoader", "ResourceSaver", "FileAccess", "DirAccess",
+        "JSON", "Tween", "AudioServer", "Performance", "TranslationServer", "Image",
+        "Gradient", "Curve", "NetworkedMultiplayerPeer", "warning_ignore",
+        "atan", "asin", "acos", "atan2", "sin", "cos", "tan", "exp", "log2", "log10",
+        "ease", "maxi", "mini", "maxf", "minf", "absi", "signi", "floori", "ceili",
+        "roundi", "clampi", "clampf", "lerpf", "inverse_lerp", "remap", "smoothstep",
+        "is_nan", "is_inf", "is_equal_approx", "is_zero_approx", "snappedi", "fposmod",
+        "move_toward", "lerp_angle", "angle_difference", "cubic_interpolate",
+    }
+    # methods a script can call on `self` without a receiver
+    def self_members_of(key):
+        out = set()
+        seen, cursor, guard = set(), key, 0
+        while cursor in scripts_meta and cursor not in seen and guard < 12:
+            seen.add(cursor)
+            out |= set(scripts_meta[cursor]["funcs"]) | set(scripts_meta[cursor]["vars"])
+            cursor = scripts_meta[cursor]["base"]
+            guard += 1
+        return out, cursor
+
+    hard = []
     for rel, n, name in unknown_calls:
-        if name in project_members:
+        if name in GLOBALS or name in project_members:
             continue
-        leftover.append(f"{rel}:{n}: unresolved `{name}()`")
+        key = next((k for k, v in scripts_meta.items() if v["path"] == rel), None)
+        if key is None:
+            continue
+        members, native_base = self_members_of(key)
+        if name in members:
+            continue
+        # inherited from a native base (e.g. Control.accept_event, Node.get_child)
+        if api_members and name in api_members(native_base):
+            continue
+        hard.append(f"{rel}:{n}: `{name}()` is not defined in this class, its parents, "
+                    f"or the engine — Godot will fail with \"Function not found in base self\"")
+    for h in hard:
+        problems.append(h)
+
     if problems:
         print(f"✗ {len(problems)} problem(s):")
         for p in problems:
@@ -452,10 +650,6 @@ def main():
         sys.exit(1)
     # sanity: the inheritance pass must be reachable
     assert "scripts_meta" in dir() and len(scripts_meta) >= 5, "inheritance pass did not run"
-    if leftover:
-        print(f"⚠ {len(leftover)} unresolved call(s) — verify these are engine APIs:")
-        for l in leftover[:40]:
-            print("  " + l)
     print(f"✓ {len(files)} GDScript files clean; class_name registry: {', '.join(sorted(class_names)) or '—'}")
 
 

@@ -48,7 +48,7 @@ static func ground(root: Node3D) -> void:
 	# manholes / patches so the flat road reads as a street
 	var patch := Mats.surface("asphalt.png", 2.0, Color(0.28, 0.28, 0.3))
 	for i in 9:
-		var p := Build.cyl(root, 0.62, 0.62, 0.03, Vector3(-8.0 + (i * 3.7) % 16.0, 0.02, 30.0 - i * 15.0), patch, 14)
+		var p := Build.cyl(root, 0.62, 0.62, 0.03, Vector3(-8.0 + fmod(float(i) * 3.7, 16.0), 0.02, 30.0 - float(i) * 15.0), patch, 14)
 		p.name = "Patch"
 
 

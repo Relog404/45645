@@ -107,8 +107,15 @@ func start_chapter(id: String) -> void:
 	if not CHAPTER_SCRIPTS.has(id):
 		push_error("Unknown chapter: %s" % id)
 		return
+	var host: Node = _main.get_node_or_null("ChapterHost")
+	if host == null:
+		host = _main
 	if is_instance_valid(current):
-		remove_child(current)
+		# the chapter lives under `host`, not under the Game autoload — removing it from
+		# the wrong parent raised "Node not found" every time a chapter changed
+		var parent: Node = current.get_parent()
+		if parent != null:
+			parent.remove_child(current)
 		current.queue_free()
 		current = null
 	var script: Script = load(CHAPTER_SCRIPTS[id])
@@ -117,10 +124,7 @@ func start_chapter(id: String) -> void:
 		return
 	var node: Control = script.new()
 	node.name = "Chapter_" + id
-	var host: Node = _main.get_node_or_null("ChapterHost")
-	if host == null:
-		host = _main
-	_main.add_child(node)
+	host.add_child(node)
 	current = node
 	chapter_id = id
 	chapter_changed.emit(id)

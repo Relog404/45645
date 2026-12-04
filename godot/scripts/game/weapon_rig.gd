@@ -245,5 +245,5 @@ func muzzle_world() -> Vector3:
 	return muzzle.global_position
 
 
-func muzzle_direction(camera: Camera3D) -> Vector3:
-	return -camera.global_transform.basis.z
+func muzzle_direction(cam: Camera3D) -> Vector3:
+	return -cam.global_transform.basis.z

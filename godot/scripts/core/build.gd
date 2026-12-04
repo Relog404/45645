@@ -91,9 +91,9 @@ static func collision_box(parent: Node3D, size: Vector3, pos: Vector3) -> Static
 	var body := StaticBody3D.new()
 	body.position = pos
 	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
+	var shape_box := BoxShape3D.new()
+	shape_box.size = size
+	shape.shape = shape_box
 	body.add_child(shape)
 	parent.add_child(body)
 	return body
@@ -103,15 +103,15 @@ static func as_collider(node: MeshInstance3D) -> StaticBody3D:
 	## Turn a visual mesh into solid cover (uses its box/cylinder proxy).
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
+	var shape_box := BoxShape3D.new()
 	if node.mesh is BoxMesh:
-		box.size = (node.mesh as BoxMesh).size
+		shape_box.size = (node.mesh as BoxMesh).size
 	elif node.mesh is CylinderMesh:
 		var c := node.mesh as CylinderMesh
-		box.size = Vector3(c.bottom_radius * 2.0, c.height, c.bottom_radius * 2.0)
+		shape_box.size = Vector3(c.bottom_radius * 2.0, c.height, c.bottom_radius * 2.0)
 	else:
-		box.size = Vector3(1, 1, 1)
-	shape.shape = box
+		shape_box.size = Vector3(1, 1, 1)
+	shape.shape = shape_box
 	body.add_child(shape)
 	node.add_child(body)
 	return body
