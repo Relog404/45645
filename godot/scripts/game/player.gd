@@ -41,10 +41,10 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
 	var shape := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.34
-	cap.height = 1.72
-	shape.shape = cap
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.34
+	capsule.height = 1.72
+	shape.shape = capsule
 	shape.position.y = 0.86
 	add_child(shape)
 

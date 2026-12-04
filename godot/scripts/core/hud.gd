@@ -208,7 +208,9 @@ func complete_objective(text: String) -> void:
 
 
 func set_hp(hp: float, max_hp: float = 100.0) -> void:
-	if absf(hp - _last_hp) < 0.5:
+	# guard on the *value* only — an early `set_hp()` from the chapter used to be
+	# swallowed here and the bar kept whatever the first update left it at
+	if absf(hp - _last_hp) < 0.5 and _last_hp >= 0.0 and hp_bar.value > 0.0:
 		return
 	_last_hp = hp
 	var k: float = clampf(hp / max_hp, 0.0, 1.0)

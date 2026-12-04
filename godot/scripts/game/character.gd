@@ -76,7 +76,8 @@ func setup(p_kind: String, with_weapon: bool = true) -> void:
 		Build.box(head, Vector3(0.2, 0.045, 0.03), Vector3(0, 0.12, 0.125),
 			Mats.surface("metal.png", 2.0, Color(0.03, 0.03, 0.04)))
 	elif kind == "police":
-		var cap := Build.cyl(head, 0.15, 0.155, 0.09, Vector3(0, 0.23, 0), helmet, 12)
+		var helmet_dome := Build.cyl(head, 0.15, 0.155, 0.09, Vector3(0, 0.23, 0), helmet, 12)
+		helmet_dome.name = "HelmetDome"
 		Build.box(head, Vector3(0.23, 0.022, 0.1), Vector3(0, 0.19, 0.1), helmet)
 	else:
 		Build.sphere(head, 0.145, Vector3(0, 0.15, 0), Mats.surface("wood.png", 2.0, Color(0.1, 0.09, 0.08)), 12)

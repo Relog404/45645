@@ -482,6 +482,20 @@ def main():
                     if allowed is not None and member not in allowed:
                         err(rel, i, f"{var}.{member}() — '{member}' does not exist on {cls}")
 
+    # ---------------------------------------------------------------- static viewport
+    # A SubViewport sized once (1280x720) and never re-synced to the window renders the
+    # world into a small corner and leaves the clear colour everywhere else.
+    chapter_path = os.path.join(root, "scripts", "game", "chapter.gd")
+    if os.path.exists(chapter_path):
+        with open(chapter_path, encoding="utf-8") as f:
+            ch_src = f.read()
+        sets_literal = re.search(r"viewport\.size\s*=\s*Vector2i\(\s*\d+\s*,\s*\d+\s*\)", ch_src)
+        reinits = len(re.findall(r"viewport\.size\s*=", ch_src))
+        if sets_literal and reinits <= 1:
+            err("scripts/game/chapter.gd", 0,
+                "SubViewport size is only ever set to a literal — it will not follow the "
+                "window (the 3D world renders into a 1280x720 corner of the screen)")
+
     # ---------------------------------------------------------------- fade balance
     # `Game.fade_out()` paints an opaque overlay above every chapter. If a transition
     # calls it and nothing ever clears it, the game keeps running behind a black screen.

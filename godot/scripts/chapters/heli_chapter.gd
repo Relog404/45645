@@ -625,7 +625,6 @@ func tick(dt: float) -> void:
 
 func _update_wind(dt: float) -> void:
 	if wind_streaks.is_empty():
-		var mat := Mats.glow_sprite("smoke.png", Color(0.72, 0.82, 1.0))
 		for i in 26:
 			var s := Sprite3D.new()
 			s.texture = Mats.tex("smoke.png")

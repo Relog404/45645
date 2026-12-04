@@ -36,11 +36,13 @@ func _ready() -> void:
 	viewport.own_world_3d = true
 	viewport.audio_listener_enable_3d = true
 	viewport.msaa_3d = Viewport.MSAA_2X
-	viewport.size = Vector2i(1280, 720)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.size = Vector2i(1280, 720)
 	var container := SubViewportContainer.new()
 	container.stretch = true
+	container.stretch_shrink = 1
 	container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	container.add_child(viewport)
 	container_holder = container
@@ -76,23 +78,27 @@ func _ready() -> void:
 
 
 func _boot() -> void:
-	_resize_viewport()
+	_sync_viewport_size()
+	if container_holder != null:
+		container_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	build_world()
 	start_chapter_flow()
 
 
-func _resize_viewport() -> void:
-	# SubViewportContainer with `stretch` mirrors its own size onto the viewport and
-	# warns if we set it by hand, so only size it ourselves when there is no container.
-	if container_holder != null:
-		return
+func _sync_viewport_size() -> void:
+	## Size the render target to the real window. With `stretch` on, the container draws
+	## the viewport scaled but does not grow it, so this has to be done ourselves.
 	var sz := get_viewport_rect().size
-	viewport.size = Vector2i(maxi(320, int(sz.x)), maxi(180, int(sz.y)))
+	if sz.x < 2.0 or sz.y < 2.0:
+		sz = Vector2(get_window().size)
+	var target := Vector2i(maxi(320, int(sz.x)), maxi(180, int(sz.y)))
+	if viewport != null and viewport.size != target:
+		viewport.size = target
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and viewport != null:
-		_resize_viewport()
+		_sync_viewport_size()
 
 
 # --------------------------------------------------------------------------- overridables
