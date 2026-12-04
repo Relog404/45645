@@ -204,5 +204,5 @@ func tick(dt: float) -> void:
 		sun.light_energy = 1.6 + sin(time * 0.25) * 0.05
 
 
-func mouse_motion(rel: Vector2) -> void:
+func mouse_motion(_rel: Vector2) -> void:
 	pass

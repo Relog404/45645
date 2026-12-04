@@ -14,7 +14,6 @@ var camera: Camera3D
 var model: Node3D
 var muzzle: Marker3D
 var flash: Sprite3D
-
 var ads_weight: float = 0.0
 var ads_target: float = 0.0
 var kick: float = 0.0
@@ -25,11 +24,10 @@ var reload_left: float = 0.0
 var sprint_blend: float = 0.0
 var lowered: bool = false
 var lower_blend: float = 0.0
-var _flash_left: float = 0.0
-
 var mag_size: int = 30
 var reserve: int = 120
 var in_mag: int = 30
+var _flash_left: float = 0.0
 
 
 func _ready() -> void:

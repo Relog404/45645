@@ -99,11 +99,11 @@ func start_chapter_flow() -> void:
 	pass
 
 
-func tick(dt: float) -> void:
+func tick(_dt: float) -> void:
 	pass
 
 
-func mouse_motion(rel: Vector2) -> void:
+func mouse_motion(_rel: Vector2) -> void:
 	pass
 
 

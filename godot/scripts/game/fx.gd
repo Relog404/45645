@@ -1,5 +1,5 @@
-extends Node3D
 class_name Fx
+extends Node3D
 ## Pooled visual effects: tracers, impact sparks, blood, muzzle smoke, explosions,
 ## debris and a short-lived light for flashes.
 

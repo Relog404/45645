@@ -1,5 +1,5 @@
-extends CharacterBody3D
 class_name Player
+extends CharacterBody3D
 ## First-person operator: movement, head-follow aiming, shooting, damage and death.
 
 signal shot(origin: Vector3, dir: Vector3, hit_point: Vector3, hit_enemy: Object, headshot: bool)

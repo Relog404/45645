@@ -1,5 +1,5 @@
-extends RefCounted
 class_name Cards
+extends RefCounted
 ## Full-screen UI cards: mission intro, radio lines, subtitles, tally, end title.
 ## Everything is built in code, so there are no .tscn files to break.
 
@@ -117,7 +117,7 @@ static func subtitle(parent: Control, small: String, text: String, seconds: floa
 	tw.tween_callback(box.queue_free)
 
 
-static func letterbox(parent: Control, on: bool, ratio: float = 0.1) -> void:
+static func letterbox(parent: Control, on: bool, bar: float = 80.0) -> void:
 	var existing := parent.get_node_or_null("Letterbox")
 	if on:
 		if existing != null:
@@ -138,8 +138,8 @@ static func letterbox(parent: Control, on: bool, ratio: float = 0.1) -> void:
 		bottom.offset_top = 0
 		lb.add_child(bottom)
 		var tw := lb.create_tween()
-		tw.tween_property(top, "offset_bottom", 80.0, 0.5)
-		tw.parallel().tween_property(bottom, "offset_top", -80.0, 0.5)
+		tw.tween_property(top, "offset_bottom", bar, 0.5)
+		tw.parallel().tween_property(bottom, "offset_top", -bar, 0.5)
 	elif existing != null:
 		existing.queue_free()
 

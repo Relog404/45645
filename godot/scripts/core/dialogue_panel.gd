@@ -14,6 +14,7 @@ var speaker_label: Label
 var text_label: Label
 var prompt_label: Label
 var choices_box: VBoxContainer
+var auto_advance_seconds: float = 9.0
 var _char_timer: Timer
 var _full_text: String = ""
 var _revealed: int = 0
@@ -22,8 +23,6 @@ var _idle_timer: Timer
 var _choice_buttons: Array[Button] = []
 var _waiting: bool = false
 var _tween: Tween
-
-var auto_advance_seconds: float = 9.0
 
 
 func _ready() -> void:

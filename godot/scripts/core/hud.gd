@@ -1,5 +1,5 @@
-extends Control
 class_name Hud
+extends Control
 ## First-person HUD: vitals, ammo, objective, hints, killfeed, damage vignette.
 ## No crosshair on purpose: aiming is diegetic (weapon + head follow).
 
@@ -23,9 +23,9 @@ var hint_box: PanelContainer
 var hitmarker_label: Label
 var hint_label: Label
 var killfeed: VBoxContainer
+var vignette: ColorRect
 var _last_mag: int = -1
 var _last_reserve: int = -1
-var vignette: ColorRect
 var _hint_tween: Tween
 var _vig_tween: Tween
 var _hp_tween: Tween

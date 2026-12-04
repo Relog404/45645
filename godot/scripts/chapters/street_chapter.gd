@@ -129,7 +129,7 @@ func _spawn_crew(tr: Dictionary) -> void:
 	Audio.play("explosion", -12.0, 0.9)
 
 
-func _on_enemy_shot(from: Vector3, dir: Vector3, damage: float) -> void:
+func _on_enemy_shot(from: Vector3, dir: Vector3, _damage: float) -> void:
 	var end := from + dir * 60.0
 	if player != null and not player.dead:
 		var to_player := player.camera.global_position - from
@@ -213,7 +213,7 @@ func _on_player_shot(origin: Vector3, dir: Vector3, hit_point: Vector3, hit_enem
 	fx.impact(hit_point, dir.normalized() * -1.0, "spark")
 
 
-func _on_player_damaged(amount: float, from: Vector3) -> void:
+func _on_player_damaged(amount: float, _from: Vector3) -> void:
 	hud.damage_flash(clampf(amount / 22.0, 0.16, 0.6))
 	Audio.play("heartbeat", -12.0, 1.0)
 	player.look.add_shake(clampf(amount / 30.0, 0.1, 0.45))

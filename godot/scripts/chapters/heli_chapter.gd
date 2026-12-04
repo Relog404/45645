@@ -645,5 +645,5 @@ func _update_wind(dt: float) -> void:
 			node.position.y = randf_range(-0.5, 0.9)
 
 
-func mouse_motion(rel: Vector2) -> void:
+func mouse_motion(_rel: Vector2) -> void:
 	pass

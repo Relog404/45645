@@ -6,6 +6,8 @@ extends RefCounted
 ##   * head — the camera. While aiming it is welded to `aim`; in hip-fire it lags behind
 ##            with a spring, so the head "follows" the weapon instead of snapping.
 
+const PITCH_LIMIT := 1.35
+
 var yaw: float = 0.0          # aim yaw (radians)
 var pitch: float = 0.0        # aim pitch
 var head_yaw: float = 0.0     # camera yaw (lagged in hip-fire)
@@ -13,7 +15,6 @@ var head_pitch: float = 0.0
 var recoil: Vector2 = Vector2.ZERO
 var shake: float = 0.0
 
-const PITCH_LIMIT := 1.35
 
 
 func add_mouse(delta: Vector2, sensitivity: float, ads_weight: float, invert_y: bool) -> void:

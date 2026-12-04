@@ -292,7 +292,7 @@ func _spawn_enemy(pos: Vector3, hold: Vector3) -> void:
 	enemies.append(e)
 
 
-func _on_enemy_shot(from: Vector3, dir: Vector3, damage: float) -> void:
+func _on_enemy_shot(from: Vector3, dir: Vector3, _damage: float) -> void:
 	var end := from + dir * 55.0
 	if player != null and not player.dead:
 		var to_player := player.camera.global_position - from
@@ -302,7 +302,7 @@ func _on_enemy_shot(from: Vector3, dir: Vector3, damage: float) -> void:
 	fx.tracer(from, end, Color(1.0, 0.58, 0.3))
 
 
-func _on_enemy_killed(e: Node) -> void:
+func _on_enemy_killed(_e: Node) -> void:
 	Game.kills += 1
 	hud.add_kill("Штурмовик картеля")
 	hud.hint("Штурмовик устранён", 1.2)
@@ -520,7 +520,7 @@ func _on_player_shot(origin: Vector3, dir: Vector3, hit_point: Vector3, hit_enem
 	fx.impact(hit_point, -dir.normalized(), "spark")
 
 
-func _on_player_damaged(amount: float, from: Vector3) -> void:
+func _on_player_damaged(amount: float, _from: Vector3) -> void:
 	hud.damage_flash(clampf(amount / 22.0, 0.16, 0.6))
 	Audio.play("heartbeat", -13.0, 1.0)
 

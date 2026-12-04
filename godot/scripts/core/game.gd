@@ -226,5 +226,8 @@ func accuracy_percent() -> int:
 
 
 func fmt_time(seconds: float) -> String:
-	var s := int(seconds)
-	return "%d:%02d" % [s / 60, s % 60]
+	var total := int(maxf(0.0, seconds))
+	var minutes := int(total / 60.0)
+	@warning_ignore("integer_division")
+	var secs := total - minutes * 60
+	return "%d:%02d" % [minutes, secs]

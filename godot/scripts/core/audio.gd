@@ -31,7 +31,6 @@ const LOOPS := {
 	"wind": "wind_loop.wav",
 }
 
-var _cache: Dictionary = {}
 var _stream_cache: Dictionary = {}
 
 var _sfx_players: Array[AudioStreamPlayer] = []

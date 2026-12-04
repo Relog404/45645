@@ -1,5 +1,5 @@
-extends Character
 class_name Enemy
+extends Character
 ## Cartel gunman. Holds cover, aims at the player, fires bursts with spread, can die.
 
 signal killed(enemy)

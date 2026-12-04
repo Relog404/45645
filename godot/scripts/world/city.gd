@@ -1,5 +1,5 @@
-extends RefCounted
 class_name City
+extends RefCounted
 ## Night street set for chapter 1 and the title: buildings, sidewalks, light poles,
 ## barricades, a crashed patrol car, trucks and small props. All procedural boxes.
 ## One shared builder so the title pan and the street mission are the same place.
