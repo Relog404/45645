@@ -53,7 +53,8 @@ func _load_fonts() -> void:
 	# Cyrillic support: fall back to Godot's bundled system font when the file is absent.
 	var candidates := {
 		"display": "res://assets/fonts/Oswald-Bold.ttf",
-		"ui": "res://assets/fonts/RobotoCondensed-Regular.ttf",
+		"ui": "res://assets/fonts/Oswald-Regular.ttf",
+		"ui_bold": "res://assets/fonts/Oswald-Bold.ttf",
 	}
 	for key in candidates:
 		var path: String = candidates[key]
@@ -64,7 +65,7 @@ func _load_fonts() -> void:
 				continue
 		var sf := SystemFont.new()
 		sf.font_names = PackedStringArray(["Oswald", "Roboto Condensed", "DejaVu Sans", "Noto Sans", "sans-serif"])
-		sf.font_weight = 700 if key == "display" else 400
+		sf.font_weight = 700 if (key == "display" or key == "ui_bold") else 400
 		sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 		_fonts[key] = sf
 

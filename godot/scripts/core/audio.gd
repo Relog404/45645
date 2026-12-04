@@ -49,6 +49,7 @@ var _amb_tweens: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_buses()
 	for i in 12:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
@@ -67,6 +68,18 @@ func _ready() -> void:
 		_amb.append(p)
 	_amb[0].name = "rotor"
 	_amb[1].name = "wind"
+
+
+func _ensure_buses() -> void:
+	# Belt and braces: the layout file normally defines these, but a missing/!reimported
+	# .tres must not dump every player onto Master.
+	for spec in [["Music", -6.0], ["Ambience", -9.0], ["SFX", -2.0], ["UI", -5.0]]:
+		if AudioServer.get_bus_index(spec[0]) == -1:
+			var idx := AudioServer.bus_count
+			AudioServer.add_bus(idx)
+			AudioServer.set_bus_name(idx, spec[0])
+			AudioServer.set_bus_send(idx, "Master")
+			AudioServer.set_bus_volume_db(idx, float(spec[1]))
 
 
 func _make_music_player() -> AudioStreamPlayer:

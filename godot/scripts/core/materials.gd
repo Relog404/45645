@@ -13,12 +13,28 @@ static func tex(file_name: String) -> Texture2D:
 		return _cache[file_name]
 	var path := TEX_DIR + file_name
 	if not ResourceLoader.exists(path):
-		push_warning("Missing texture: " + path)
-		_cache[file_name] = null
-		return null
+		# Never let a missing texture stop the world from building: fall back to flat colour.
+		push_warning("Missing texture, using fallback: " + path)
+		_cache[file_name] = _fallback(file_name)
+		return _cache[file_name]
 	var t: Texture2D = load(path)
 	_cache[file_name] = t
 	return t
+
+
+static func _fallback(file_name: String) -> Texture2D:
+	var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	var base := Color(0.42, 0.4, 0.38)
+	if file_name.contains("metal"):
+		base = Color(0.35, 0.36, 0.38)
+	elif file_name.contains("sea"):
+		base = Color(0.18, 0.26, 0.34)
+	elif file_name.contains("desert"):
+		base = Color(0.72, 0.56, 0.4)
+	elif file_name.contains("flash") or file_name.contains("spark"):
+		base = Color(1.0, 0.85, 0.6, 0.8)
+	img.fill(base)
+	return ImageTexture.create_from_image(img)
 
 
 static func _finish(m: StandardMaterial3D, file_name: String, uv_scale: float) -> StandardMaterial3D:
